@@ -1,0 +1,168 @@
+// Prisma Schema for Prospect Memory System
+// Database: SQLite (fastest local setup, zero config)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ─────────────────────────────────────────────
+// Organization
+// ─────────────────────────────────────────────
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  salesReps SalesRep[]
+  prospects Prospect[]
+}
+
+// ─────────────────────────────────────────────
+// Sales Representative
+// ─────────────────────────────────────────────
+model SalesRep {
+  id        String   @id @default(cuid())
+  orgId     String
+  name      String
+  email     String
+  role      String   @default("Sales Representative")
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization  Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+
+  @@index([orgId])
+}
+
+// ─────────────────────────────────────────────
+// Prospect
+// ─────────────────────────────────────────────
+model Prospect {
+  id              String    @id @default(cuid())
+  orgId           String
+  name            String
+  company         String?
+  title           String?
+  email           String?
+  phone           String?
+  status          String    @default("active") // active, inactive, converted, lost
+  metadata        String?   // JSON string for flexible fields
+  lastInteraction DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization  Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  memoryFacts   MemoryFact[]
+
+  @@index([orgId])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────────
+// Conversation (multi-channel interaction)
+// ─────────────────────────────────────────────
+model Conversation {
+  id              String    @id @default(cuid())
+  prospectId      String
+  salesRepId      String
+  channel         String    // call, meeting, email, chat, transcript
+  title           String
+  rawContent      String?   // original text/transcript (stored as text)
+  sourceFile      String?   // path to uploaded audio/video file
+  transcription   String?   // transcribed text from audio/video
+  analysisResult  String?   // JSON string of extracted intelligence
+  status          String    @default("pending") // pending, transcribing, analyzing, completed, failed
+  errorMessage    String?
+  durationSeconds Int?
+  occurredAt      DateTime  @default(now())
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  prospect      Prospect       @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  salesRep      SalesRep       @relation(fields: [salesRepId], references: [id], onDelete: Cascade)
+  evidences     Evidence[]
+  memoryChanges MemoryChange[]
+
+  @@index([prospectId])
+  @@index([salesRepId])
+  @@index([status])
+  @@index([channel])
+}
+
+// ─────────────────────────────────────────────
+// Memory Fact (persistent prospect knowledge)
+// ─────────────────────────────────────────────
+model MemoryFact {
+  id            String   @id @default(cuid())
+  prospectId    String
+  category      String   // interest, objection, pain_point, commitment, risk, question, decision_process, preference, observation
+  subcategory   String?
+  content       String   // the fact itself
+  status        String   @default("active") // active, resolved, superseded, contradicted
+  confidence    Int      @default(70) // 0-100
+  resolution    String?  // how it was resolved
+  firstSeenAt   DateTime @default(now())
+  lastUpdatedAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  prospect      Prospect       @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  evidences     Evidence[]
+  memoryChanges MemoryChange[]
+
+  @@index([prospectId])
+  @@index([category])
+  @@index([status])
+  @@index([prospectId, category, status])
+}
+
+// ─────────────────────────────────────────────
+// Evidence (links facts to source material)
+// ─────────────────────────────────────────────
+model Evidence {
+  id             String   @id @default(cuid())
+  factId         String
+  conversationId String
+  quotation      String   // exact supporting quote
+  sourceLocation String?  // timestamp, line number, paragraph ref
+  role           String   @default("supporting") // supporting, contradicting, resolving
+  createdAt      DateTime @default(now())
+
+  fact         MemoryFact   @relation(fields: [factId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([factId])
+  @@index([conversationId])
+}
+
+// ─────────────────────────────────────────────
+// Memory Change (audit trail)
+// ─────────────────────────────────────────────
+model MemoryChange {
+  id             String   @id @default(cuid())
+  factId         String
+  conversationId String
+  changeType     String   // created, updated, resolved, contradicted, superseded, reaffirmed
+  previousValue  String?
+  newValue       String?
+  previousStatus String?
+  newStatus      String?
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  fact         MemoryFact   @relation(fields: [factId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([factId])
+  @@index([conversationId])
+  @@index([changeType])
+}
