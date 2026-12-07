@@ -111,3 +111,16 @@ You need two terminal windows open: one for the **Backend** and one for the **Fr
 ## 🔒 Security Note
 
 Never commit your `.env` file containing real API keys to Git. The `.gitignore` file is pre-configured to keep your credentials safe.
+
+---
+
+## 👨‍💻 Project Developers
+
+ProspectAI is a collaborative B.Tech AIML Capstone Project.
+
+- **Vaibhav** - Co-Developer
+- **Tejas Deore** - Co-Developer
+- **Shravan** - Co-Developer
+
+Developed collaboratively to solve real-world sales
+intelligence and customer relationship management challenges.
